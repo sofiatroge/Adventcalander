@@ -108,7 +108,7 @@ svg{width:100%;display:block;position:relative}
 const $=id=>document.getElementById(id);
 let db=null,me=null,docs={},plan=null,opened=[],mine={name:"",items:Array.from({length:12},()=>({t:"",d:0}))},editorBuilt=false,saveT=null;
 
-const FB="https://console.firebase.google.com/project/adventcalendar-cccaa/database/adventcalendar-cccaa-default-rtdb/data/~2F";
+const FB="https://adventcalendar-cccaa-default-rtdb.europe-west1.firebasedatabase.app";
 const st=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let room=null,cache={},subs=[],busy=0,loaded=false,last="";
 const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");
@@ -123,9 +123,16 @@ db={
 ;
 async function poll(){
   if(busy)return;
-  try{const r=await fetch(base()+".json");const d=await r.json();const j=JSON.stringify(d);
-    if(!loaded||j!==last){last=j;cache=d||{};loaded=true;$("boot").style.display="none";notify();refresh()}}
-  catch(e){if(!loaded)$("boot").textContent="Couldn’t reach the database. Check the Firebase URL and your connection."}
+  const fail=m=>{if(!loaded){$("boot").style.display="block";$("boot").className="msg err";$("boot").textContent=m}};
+  try{
+    const r=await fetch(base()+".json");
+    const txt=await r.text();
+    let d;try{d=JSON.parse(txt)}catch(e){return fail("The address doesn’t look like a Firebase Realtime Database (status "+r.status+"). Used: "+FB+" . It should look like https://NAME-default-rtdb.REGION.firebasedatabase.app")}
+    if(d&&d.error)return fail("Firebase says: "+d.error+(/permission/i.test(d.error)?" → open Realtime Database → Rules, paste the rules from the instructions and press Publish.":""));
+    if(!r.ok)return fail("Database answered with status "+r.status+".");
+    const j=JSON.stringify(d);
+    if(!loaded||j!==last){last=j;cache=d||{};loaded=true;$("boot").style.display="none";notify();refresh()}
+  }catch(e){fail("Couldn’t connect to "+FB+" ("+(e&&e.message||e)+"). Check that the address is copied exactly, with nothing extra, and that the database exists.")}
 }
 function enter(){
   st("advent-room",room);history.replaceState(null,"","#room="+room);
