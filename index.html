@@ -67,23 +67,13 @@ svg{width:100%;display:block;position:relative}
 
 <div id="setup" style="display:none">
   <div class="card">
-    <h2 id="who" style="margin:0 0 8px;font-size:1.1rem"></h2>
-    <div class="priv">🤫 Write your 12 doors. When you’re done, your list is hidden before the device is handed over, so your partner only sees the surprises on the day.</div>
+    <div class="priv">🤫 Only you see this list. Your partner writes theirs separately on their own device, and nothing is revealed until each door is opened.</div>
     <input class="name" id="myname" placeholder="Your name">
     <div id="mylist"></div>
   </div>
   <div class="msg" id="status"></div>
-  <div class="bar"><button id="build" disabled>Done</button></div>
+  <div class="bar"><button id="build" disabled>Build our tree 🎁</button><button class="sec" id="switchrole">Switch role</button></div>
   <p class="hint">Doors set to “Any day” are shuffled randomly into the free days. Pinned doors always land on that exact date.</p>
-</div>
-
-<div id="handover" style="display:none">
-  <div class="card" style="text-align:center">
-    <p style="font-size:2.2rem;margin:6px 0">🙈</p>
-    <h2 style="margin:0 0 8px">Your list is hidden</h2>
-    <p class="hint">Pass the device to your partner. They write their own 12 doors, then the tree gets built from both lists.</p>
-    <div class="bar"><button id="go2">I’m partner 2, show my list</button></div>
-  </div>
 </div>
 
 <div id="tree">
@@ -97,74 +87,139 @@ svg{width:100%;display:block;position:relative}
   <p class="hint">A door opens on its day or later. 📌 = pinned to that date.</p>
 </div>
 
+<div class="msg" id="boot">Loading…</div>
+<div id="roomscreen" style="display:none"><div class="card" style="text-align:center">
+  <h2 style="margin:0 0 8px">Start your shared tree</h2>
+  <p class="hint">One of you creates a room and sends the link to the other.</p>
+  <div class="bar"><button id="newroom">Create a new room</button></div>
+  <p class="hint">Or paste a room link or code you were sent:</p>
+  <div class="row"><input type="text" id="code" placeholder="Room link or code"><button id="join">Join</button></div>
+</div></div>
+<div id="role" style="display:none"><div class="card" style="text-align:center">
+  <h2 style="margin:0 0 8px">Who are you?</h2>
+  <p class="hint">Pick once per device. Each of you writes your own list.</p>
+  <div class="bar"><button id="r1">I’m Partner 1</button><button id="r2">I’m Partner 2</button></div>
+</div></div>
+<div class="bar" id="share"></div>
 </div>
 <div class="modal" id="modal"><div class="box" id="box"></div></div>
 
 <script>
 const $=id=>document.getElementById(id);
-const KEY="advent-tree-local-v1";
-const blank=()=>({name:"",items:Array.from({length:12},()=>({t:"",d:0}))});
-function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
-let S=load();if(!S||!S.lists)S={step:0,lists:[blank(),blank()],plan:null,opened:[]};
-let plan=S.plan,opened=S.opened,builtFor=-1;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function sync(){plan=S.plan;opened=S.opened;save()}
-const filled=d=>d.name.trim()&&d.items.every(x=>x.t.trim());
-function validPlan(){return !!plan}
+let db=null,me=null,docs={},plan=null,opened=[],mine={name:"",items:Array.from({length:12},()=>({t:"",d:0}))},editorBuilt=false,saveT=null;
+
+const FB="https://console.firebase.google.com/project/adventcalendar-cccaa/database/adventcalendar-cccaa-default-rtdb/data/~2F";
+const st=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+let room=null,cache={},subs=[],busy=0,loaded=false,last="";
+const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");
+const base=()=>FB.replace(/\/$/,"")+"/rooms/"+room;
+function setPath(p,v){const k=p.split("/");let o=cache;k.slice(0,-1).forEach(x=>o=o[x]=o[x]||{});if(v==null)delete o[k[k.length-1]];else o[k[k.length-1]]=v}
+function getPath(p){return p.split("/").reduce((o,k)=>o==null?o:o[k],cache)}
+const notify=()=>subs.forEach(f=>f());
+async function write(p,method,v){busy++;try{setPath(p,method==="PUT"?v:null);notify();const r=await fetch(base()+"/"+p+".json",{method,body:method==="PUT"?JSON.stringify(v):undefined});if(!r.ok)throw new Error("write failed")}finally{busy--}}
+db={
+  collection(c){return{onSnapshot(cb){subs.push(()=>{const o=cache[c]||{};cb({docs:Object.keys(o).map(id=>({id,data:()=>o[id]}))})})}}},
+  doc(p){return{onSnapshot(cb){subs.push(()=>{const v=getPath(p);cb({exists:v!=null,data:()=>v})})},set:v=>write(p,"PUT",v),delete:()=>write(p,"DELETE")}}}
+;
+async function poll(){
+  if(busy)return;
+  try{const r=await fetch(base()+".json");const d=await r.json();const j=JSON.stringify(d);
+    if(!loaded||j!==last){last=j;cache=d||{};loaded=true;$("boot").style.display="none";notify();refresh()}}
+  catch(e){if(!loaded)$("boot").textContent="Couldn’t reach the database. Check the Firebase URL and your connection."}
+}
+function enter(){
+  st("advent-room",room);history.replaceState(null,"","#room="+room);
+  $("roomscreen").style.display="none";$("boot").style.display="block";$("boot").textContent="Loading…";
+  me=st("advent-role-"+room)||null;
+  db.collection("doors").onSnapshot(s=>{docs={};s.docs.forEach(d=>docs[d.id]=d.data());if(me&&docs[me]&&!editorBuilt)mine=docs[me];refresh()});
+  db.doc("shared/plan").onSnapshot(s=>{plan=s.exists?s.data():null;refresh()});
+  db.doc("shared/opened").onSnapshot(s=>{opened=s.exists?(s.data().days||[]):[];refresh()});
+  const sh=$("share");sh.innerHTML="";const cb=document.createElement("button");cb.className="sec";cb.textContent="🔗 Copy partner link";
+  cb.onclick=()=>{try{navigator.clipboard.writeText(location.href).then(()=>cb.textContent="Copied ✓")}catch(e){prompt("Copy this link:",location.href)}};sh.appendChild(cb);
+  poll();setInterval(poll,4000);
+}
+function pick(r){me=r;st("advent-role-"+room,r);mine=docs[me]||{name:"",items:Array.from({length:12},()=>({t:"",d:0}))};editorBuilt=false;refresh()}
+$("r1").onclick=()=>pick("p1");$("r2").onclick=()=>pick("p2");
+$("switchrole").onclick=()=>{me=null;st("advent-role-"+room,"");editorBuilt=false;refresh()};
+$("newroom").onclick=()=>{room=rnd();enter()};
+$("join").onclick=()=>{const v=$("code").value.trim().replace(/^.*room=/,"").replace(/[^A-Za-z0-9]/g,"");if(v){room=v;enter()}};
+(function start(){
+  if(!FB.startsWith("https://")){$("boot").textContent="Not connected to a database yet. Open the file and paste your Firebase database URL into the FB line near the top of the script.";return}
+  const h=location.hash.match(/room=([A-Za-z0-9]+)/);room=h?h[1]:st("advent-room");
+  if(!room){$("boot").style.display="none";$("roomscreen").style.display="block";return}
+  enter();
+})();
+
+function sorted(){return Object.keys(docs).sort()}
+function filled(d){return d&&d.items&&d.items.length===12&&d.items.every(x=>x.t&&x.t.trim())}
+function validPlan(){return plan&&plan.slots&&plan.slots.length===24&&plan.owners&&plan.owners.every(o=>docs[o])}
 function refresh(){
-  const tr=validPlan();
-  $("tree").style.display=tr?"block":"none";
-  $("setup").style.display=(!tr&&S.step!==1)?"block":"none";
-  $("handover").style.display=(!tr&&S.step===1)?"block":"none";
-  if(tr){$("sub").textContent="Tap an ornament to open that day’s door.";drawTree();return}
-  $("sub").textContent="Two turns: one of you writes first, then the other.";
-  if(S.step===1)return;
-  const p=S.step===0?0:1;
-  if(builtFor!==p)buildEditor(p);
+  if(!db||!loaded)return;
+  const v=validPlan()?"tree":!me?"role":"setup";
+  $("tree").style.display=v==="tree"?"block":"none";
+  $("setup").style.display=v==="setup"?"block":"none";
+  $("role").style.display=v==="role"?"block":"none";
+  if(v==="tree"){$("sub").textContent="Tap an ornament to open that day’s door.";drawTree();return}
+  $("sub").textContent="Each of you adds 12 doors. Pin a door to a date if it only works on that day.";
+  if(v==="role")return;
+  if(!editorBuilt)buildEditor();
   updateStatus();
 }
-function buildEditor(p){
-  builtFor=p;const L=S.lists[p];
-  $("who").textContent=p?"Partner 2: your turn ✍️":"Partner 1: you go first ✍️";
-  $("myname").value=L.name;$("myname").oninput=e=>{L.name=e.target.value;save();updateStatus()};
+
+// ---------- Private editor ----------
+function buildEditor(){
+  editorBuilt=true;
+  $("myname").value=mine.name||"";
+  $("myname").oninput=e=>{mine.name=e.target.value;queueSave()};
   const c=$("mylist");c.innerHTML="";
-  L.items.forEach((it,i)=>{
+  mine.items.forEach((it,i)=>{
     const r=document.createElement("div");r.className="row";
     const n=document.createElement("span");n.textContent=i+1;
     const t=document.createElement("input");t.type="text";t.placeholder="Activity, gift, surprise…";t.value=it.t||"";
-    t.oninput=()=>{L.items[i].t=t.value;save();updateStatus()};
-    const s=document.createElement("select");
+    t.oninput=()=>{mine.items[i].t=t.value;queueSave()};
+    const s=document.createElement("select");s.dataset.i=i;
     s.innerHTML='<option value="0">Any day</option>';
     for(let d=1;d<=24;d++){const o=document.createElement("option");o.value=d;o.textContent="📌 Dec "+d;if(it.d===d)o.selected=true;s.appendChild(o)}
-    s.onchange=()=>{L.items[i].d=+s.value;save();updateStatus()};
+    s.onchange=()=>{mine.items[i].d=+s.value;queueSave();updateStatus()};
     r.append(n,t,s);c.appendChild(r);
   });
-  $("build").textContent=p?"Build our tree 🎁":"Done: hide my list 🤫";
 }
+function queueSave(){clearTimeout(saveT);saveT=setTimeout(()=>{db.doc("doors/"+me).set({name:mine.name||"",items:mine.items}).catch(()=>{});updateStatus()},600)}
+function partnerId(){return sorted().find(k=>k!==me)}
 function updateStatus(){
-  const p=S.step===0?0:1,L=S.lists[p];
-  const taken=new Set(p?S.lists[0].items.map(x=>x.d).filter(Boolean):[]);
-  document.querySelectorAll("#mylist select").forEach(s=>{[...s.options].forEach(o=>{const d=+o.value;if(d>0){o.disabled=taken.has(d)&&+s.value!==d;o.textContent=(o.disabled?"🚫 Dec ":"📌 Dec ")+d}})});
-  const mc=L.items.filter(x=>x.t.trim()).length,pins=L.items.map(x=>x.d).filter(Boolean);
+  const p=partnerId(),pd=p?docs[p]:null;
+  const pc=pd&&pd.items?pd.items.filter(x=>x.t&&x.t.trim()).length:0;
+  const taken=new Set(pd&&pd.items?pd.items.map(x=>x.d).filter(Boolean):[]);
+  document.querySelectorAll("#mylist select").forEach(s=>{[...s.options].forEach(o=>{const d=+o.value;o.disabled=d>0&&taken.has(d)&&+s.value!==d;if(d>0)o.textContent=(o.disabled?"🚫 Dec ":"📌 Dec ")+d})});
+  const mc=mine.items.filter(x=>x.t&&x.t.trim()).length;
+  const mineSaved=docs[me]&&filled(docs[me]);
+  const ready=mineSaved&&pd&&filled(pd);
   const st=$("status");st.className="msg";
-  if(new Set(pins).size<pins.length){st.className="msg err";st.textContent="Two of your doors are pinned to the same date. Each day can only have one door.";$("build").disabled=true;return}
-  st.textContent=`${mc}/12 doors written`+(L.name.trim()?"":" · add your name")+(p?" · 🚫 dates are already taken by your partner":"");
-  $("build").disabled=!filled(L);
+  const pn=pd&&pd.name?pd.name:"Your partner";
+  st.textContent=`You: ${mc}/12 doors · ${pd?pn+": "+pc+"/12 doors":"waiting for your partner to join…"}`+(ready?" — all set!":"");
+  const myDates=mine.items.map(x=>x.d).filter(Boolean);
+  if(new Set(myDates).size<myDates.length){st.className="msg err";st.textContent="You pinned two doors to the same date. Each day can only have one door."}
+  $("build").disabled=!ready;
 }
+
+// ---------- Plan ----------
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-$("go2").onclick=()=>{S.step=2;builtFor=-1;sync();refresh()};
-$("build").onclick=()=>{
-  if(S.step===0){S.step=1;sync();refresh();return}
-  const all=[];[0,1].forEach(k=>S.lists[k].items.forEach((x,i)=>all.push({k,i,d:x.d||0})));
+$("build").onclick=async()=>{
+  const ids=sorted().filter(k=>filled(docs[k])).slice(0,2);
+  if(ids.length<2)return;
+  const all=[];ids.forEach(k=>docs[k].items.forEach((x,i)=>all.push({k,i,d:x.d||0})));
   const used=new Set(),slots=new Array(24).fill(null);
-  for(const x of all.filter(x=>x.d)){if(used.has(x.d)){$("status").className="msg err";$("status").textContent=`Both lists have a door pinned to Dec ${x.d}.`;return}used.add(x.d);slots[x.d-1]=x.k+":"+x.i}
+  for(const x of all.filter(x=>x.d)){if(used.has(x.d)){$("status").className="msg err";$("status").textContent=`You both pinned a door to Dec ${x.d}. One of you needs to change it.`;return}used.add(x.d);slots[x.d-1]=x.k+":"+x.i}
   const free=[];for(let d=1;d<=24;d++)if(!used.has(d))free.push(d-1);
   shuffle(free);all.filter(x=>!x.d).forEach((x,j)=>slots[free[j]]=x.k+":"+x.i);
-  S.plan={slots,owners:[0,1],order:shuffle([...Array(24).keys()])};S.opened=[];S.step=0;sync();refresh();
+  try{
+    await db.doc("shared/opened").set({days:[]});
+    await db.doc("shared/plan").set({slots,owners:ids,order:shuffle([...Array(24).keys()])});
+  }catch(e){$("status").className="msg err";$("status").textContent="Could not save. Make sure your partner has edit access to this page."}
 };
-$("edit").onclick=()=>{if(confirm("Go back to editing? Whoever presses OK will see Partner 1’s list first, and the tree is reshuffled when rebuilt.")){S.plan=null;S.opened=[];S.step=0;builtFor=-1;sync();refresh()}};
-$("reset").onclick=()=>{S.opened=[];sync();drawTree()};
-function item(day){const [k,i]=plan.slots[day-1].split(":"),d=S.lists[+k];return{who:d.name||"Someone",text:d.items[+i].t,pin:d.items[+i].d===day,idx:+k}}
+$("edit").onclick=async()=>{if(confirm("Go back to editing? The tree will be rebuilt (and reshuffled) when you build it again.")){editorBuilt=false;await db.doc("shared/plan").delete().catch(()=>{});await db.doc("shared/opened").set({days:[]}).catch(()=>{})}};
+$("reset").onclick=()=>db.doc("shared/opened").set({days:[]}).catch(()=>{});
+function item(day){const [k,i]=plan.slots[day-1].split(":");const d=docs[k];return{who:d.name||"Someone",text:d.items[+i].t,pin:d.items[+i].d===day,idx:plan.owners.indexOf(k)}}
 
 // ---------- Tree ----------
 const rows=[2,3,4,5,5,5],rowY=[150,198,245,292,338,378];
@@ -227,7 +282,7 @@ function openDoor(day){
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;box.appendChild(e);return e};
   if(!test&&today<day){el("p","day","🔒");el("p","what",`Door ${day} opens on December ${day}.`)}
   else{
-    if(!S.opened.includes(day)){S.opened.push(day);sync();drawTree()}
+    if(!opened.includes(day))db.doc("shared/opened").set({days:[...new Set([...opened,day])]}).catch(()=>{});
     el("p","day","🎁 "+day);const w=el("p","",`From ${it.who}`);w.style.cssText="font-weight:bold;color:"+(it.idx?"var(--b)":"var(--a)");
     el("p","what",it.text);if(it.pin)el("span","tag","📌 Pinned to December "+day);
   }
@@ -239,7 +294,6 @@ $("modal").onclick=e=>{if(e.target.id==="modal")$("modal").classList.remove("on"
 // ambience
 for(let i=0;i<24;i++){const f=document.createElement("div");f.className="flake";f.textContent="❄";f.style.left=Math.random()*100+"vw";f.style.fontSize=(8+Math.random()*12)+"px";f.style.animationDuration=(8+Math.random()*10)+"s";f.style.animationDelay=(-Math.random()*15)+"s";document.body.prepend(f)}
 for(let i=0;i<30;i++){const s=document.createElement("i");s.style.left=Math.random()*100+"%";s.style.top=Math.random()*55+"%";s.style.animationDelay=(Math.random()*3)+"s";$("sky").prepend(s)}
-refresh();
 </script>
 </body>
 </html>
