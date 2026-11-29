@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our Advent Tree</title>
+<style>
+:root{--bg:#f6efe4;--card:#fffaf2;--text:#2b2118;--muted:#7a6a5a;--line:#e0d3c0;--green:#2f6b3f;--red:#c0392b;--gold:#d9a521;--a:#d64535;--b:#2f7fcf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#111a16;--card:#1d2c24;--text:#f3ebe0;--muted:#a8b5ab;--line:#33493c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111a16;--card:#1d2c24;--text:#f3ebe0;--muted:#a8b5ab;--line:#33493c}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:Georgia,"Times New Roman",serif;min-height:100vh;padding:16px}
+.wrap{max-width:560px;margin:0 auto;position:relative;z-index:1}
+h1{text-align:center;margin:4px 0 2px;font-size:1.7rem}
+.sub{text-align:center;color:var(--muted);margin:0 0 14px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.name{width:100%;font:inherit;font-weight:bold;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);margin-bottom:10px}
+.row{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.row span{width:20px;color:var(--muted);font-size:.8rem;text-align:right}
+.row input{flex:1;min-width:0;font:inherit;font-size:.9rem;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.row select{font:inherit;font-size:.8rem;padding:7px 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);max-width:96px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 18px;background:var(--green);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button.sec{background:transparent;color:var(--text);border:1px solid var(--line)}
+.msg{text-align:center;min-height:1.3em;font-size:.9rem;color:var(--muted)}
+.msg.err{color:var(--red)}
+.hint{color:var(--muted);font-size:.85rem;text-align:center}
+.priv{background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-size:.85rem;color:var(--muted);margin-bottom:10px}
+#tree{display:none}
+.sky{border-radius:18px;background:radial-gradient(ellipse at 50% 30%,#1d3a5c 0%,#0c1a30 70%);padding:6px 0 0;position:relative;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.sky i{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:tw 3s infinite}
+@keyframes tw{50%{opacity:.15}}
+svg{width:100%;display:block;position:relative}
+.orn{cursor:pointer;transition:transform .15s;transform-box:fill-box;transform-origin:center}
+.orn:hover{transform:scale(1.18)}
+.orn text{font-family:Georgia,serif;font-size:12px;font-weight:bold;fill:#fff;pointer-events:none}
+.ring{animation:pulse 1.3s infinite}
+@keyframes pulse{50%{opacity:.15}}
+.bulb{animation:twinkle 1.6s ease-in-out infinite}
+.off .bulb{animation:none;opacity:.12}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.25}}
+.rays{transform-box:fill-box;transform-origin:center;animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.glow{animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{opacity:.4}}
+.sway{transform-box:fill-box;transform-origin:50% 0;animation:sway 4s ease-in-out infinite}
+@keyframes sway{50%{transform:rotate(7deg)}}
+.hop{transform-box:fill-box;transform-origin:50% 100%;animation:hop 3s ease-in-out infinite}
+@keyframes hop{0%,85%,100%{transform:translateY(0)}92%{transform:translateY(-5px)}}
+.flake{position:fixed;top:-10px;color:#fff;opacity:.75;pointer-events:none;animation:fall linear infinite;z-index:0;text-shadow:0 0 3px #7aa}
+@keyframes fall{to{transform:translateY(105vh)}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.modal.on{display:flex}
+.box{background:var(--card);border-radius:16px;padding:22px;max-width:360px;width:100%;text-align:center;border:2px solid var(--gold)}
+.box .day{font-size:2.4rem;margin:0}
+.box .what{font-size:1.25rem;margin:12px 0}
+.tag{display:block;font-size:.8rem;color:var(--muted);margin-bottom:12px}
+.test{display:flex;gap:8px;align-items:center;justify-content:center;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🎄 Our Advent Tree</h1>
+<p class="sub" id="sub"></p>
+
+<div id="setup" style="display:none">
+  <div class="card">
+    <h2 id="who" style="margin:0 0 8px;font-size:1.1rem"></h2>
+    <div class="priv">🤫 Write your 12 doors. When you’re done, your list is hidden before the device is handed over, so your partner only sees the surprises on the day.</div>
+    <input class="name" id="myname" placeholder="Your name">
+    <div id="mylist"></div>
+  </div>
+  <div class="msg" id="status"></div>
+  <div class="bar"><button id="build" disabled>Done</button></div>
+  <p class="hint">Doors set to “Any day” are shuffled randomly into the free days. Pinned doors always land on that exact date.</p>
+</div>
+
+<div id="handover" style="display:none">
+  <div class="card" style="text-align:center">
+    <p style="font-size:2.2rem;margin:6px 0">🙈</p>
+    <h2 style="margin:0 0 8px">Your list is hidden</h2>
+    <p class="hint">Pass the device to your partner. They write their own 12 doors, then the tree gets built from both lists.</p>
+    <div class="bar"><button id="go2">I’m partner 2, show my list</button></div>
+  </div>
+</div>
+
+<div id="tree">
+  <div class="sky" id="sky"><svg viewBox="0 0 400 520" id="svg" role="img" aria-label="Christmas tree advent calendar"></svg></div>
+  <div class="bar">
+    <button class="sec" id="lights">💡 Lights</button>
+    <button class="sec" id="edit">Edit &amp; rebuild</button>
+    <button class="sec" id="reset">Close all doors</button>
+  </div>
+  <div class="test"><label><input type="checkbox" id="testmode"> Test mode (ignore the date)</label></div>
+  <p class="hint">A door opens on its day or later. 📌 = pinned to that date.</p>
+</div>
+
+</div>
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const KEY="advent-tree-local-v1";
+const blank=()=>({name:"",items:Array.from({length:12},()=>({t:"",d:0}))});
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+let S=load();if(!S||!S.lists)S={step:0,lists:[blank(),blank()],plan:null,opened:[]};
+let plan=S.plan,opened=S.opened,builtFor=-1;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function sync(){plan=S.plan;opened=S.opened;save()}
+const filled=d=>d.name.trim()&&d.items.every(x=>x.t.trim());
+function validPlan(){return !!plan}
+function refresh(){
+  const tr=validPlan();
+  $("tree").style.display=tr?"block":"none";
+  $("setup").style.display=(!tr&&S.step!==1)?"block":"none";
+  $("handover").style.display=(!tr&&S.step===1)?"block":"none";
+  if(tr){$("sub").textContent="Tap an ornament to open that day’s door.";drawTree();return}
+  $("sub").textContent="Two turns: one of you writes first, then the other.";
+  if(S.step===1)return;
+  const p=S.step===0?0:1;
+  if(builtFor!==p)buildEditor(p);
+  updateStatus();
+}
+function buildEditor(p){
+  builtFor=p;const L=S.lists[p];
+  $("who").textContent=p?"Partner 2: your turn ✍️":"Partner 1: you go first ✍️";
+  $("myname").value=L.name;$("myname").oninput=e=>{L.name=e.target.value;save();updateStatus()};
+  const c=$("mylist");c.innerHTML="";
+  L.items.forEach((it,i)=>{
+    const r=document.createElement("div");r.className="row";
+    const n=document.createElement("span");n.textContent=i+1;
+    const t=document.createElement("input");t.type="text";t.placeholder="Activity, gift, surprise…";t.value=it.t||"";
+    t.oninput=()=>{L.items[i].t=t.value;save();updateStatus()};
+    const s=document.createElement("select");
+    s.innerHTML='<option value="0">Any day</option>';
+    for(let d=1;d<=24;d++){const o=document.createElement("option");o.value=d;o.textContent="📌 Dec "+d;if(it.d===d)o.selected=true;s.appendChild(o)}
+    s.onchange=()=>{L.items[i].d=+s.value;save();updateStatus()};
+    r.append(n,t,s);c.appendChild(r);
+  });
+  $("build").textContent=p?"Build our tree 🎁":"Done: hide my list 🤫";
+}
+function updateStatus(){
+  const p=S.step===0?0:1,L=S.lists[p];
+  const taken=new Set(p?S.lists[0].items.map(x=>x.d).filter(Boolean):[]);
+  document.querySelectorAll("#mylist select").forEach(s=>{[...s.options].forEach(o=>{const d=+o.value;if(d>0){o.disabled=taken.has(d)&&+s.value!==d;o.textContent=(o.disabled?"🚫 Dec ":"📌 Dec ")+d}})});
+  const mc=L.items.filter(x=>x.t.trim()).length,pins=L.items.map(x=>x.d).filter(Boolean);
+  const st=$("status");st.className="msg";
+  if(new Set(pins).size<pins.length){st.className="msg err";st.textContent="Two of your doors are pinned to the same date. Each day can only have one door.";$("build").disabled=true;return}
+  st.textContent=`${mc}/12 doors written`+(L.name.trim()?"":" · add your name")+(p?" · 🚫 dates are already taken by your partner":"");
+  $("build").disabled=!filled(L);
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+$("go2").onclick=()=>{S.step=2;builtFor=-1;sync();refresh()};
+$("build").onclick=()=>{
+  if(S.step===0){S.step=1;sync();refresh();return}
+  const all=[];[0,1].forEach(k=>S.lists[k].items.forEach((x,i)=>all.push({k,i,d:x.d||0})));
+  const used=new Set(),slots=new Array(24).fill(null);
+  for(const x of all.filter(x=>x.d)){if(used.has(x.d)){$("status").className="msg err";$("status").textContent=`Both lists have a door pinned to Dec ${x.d}.`;return}used.add(x.d);slots[x.d-1]=x.k+":"+x.i}
+  const free=[];for(let d=1;d<=24;d++)if(!used.has(d))free.push(d-1);
+  shuffle(free);all.filter(x=>!x.d).forEach((x,j)=>slots[free[j]]=x.k+":"+x.i);
+  S.plan={slots,owners:[0,1],order:shuffle([...Array(24).keys()])};S.opened=[];S.step=0;sync();refresh();
+};
+$("edit").onclick=()=>{if(confirm("Go back to editing? Whoever presses OK will see Partner 1’s list first, and the tree is reshuffled when rebuilt.")){S.plan=null;S.opened=[];S.step=0;builtFor=-1;sync();refresh()}};
+$("reset").onclick=()=>{S.opened=[];sync();drawTree()};
+function item(day){const [k,i]=plan.slots[day-1].split(":"),d=S.lists[+k];return{who:d.name||"Someone",text:d.items[+i].t,pin:d.items[+i].d===day,idx:+k}}
+
+// ---------- Tree ----------
+const rows=[2,3,4,5,5,5],rowY=[150,198,245,292,338,378];
+function halfW(y){return Math.min(158,(y-40)*0.43)}
+function slotList(){const o=[];rows.forEach((n,r)=>{const y=rowY[r],w=halfW(y)-26;for(let i=0;i<n;i++)o.push({x:200+(n>1?(i/(n-1)*2-1)*w:0),y})});return o}
+function tier(top,base,half,fill){
+  let p=`M200 ${top} L${200+half} ${base}`;const n=5,sw=2*half/n;
+  for(let i=0;i<n;i++)p+=` Q${200+half-sw*(i+.5)} ${base+13} ${200+half-sw*(i+1)} ${base}`;
+  return `<path d="${p} Z" fill="${fill}"/>`;
+}
+function dayToday(){const n=new Date();return n.getMonth()===11?n.getDate():(n.getMonth()<11?0:99)}
+let lightsOn=true;
+$("lights").onclick=()=>{lightsOn=!lightsOn;$("svg").classList.toggle("off",!lightsOn)};
+$("testmode").onchange=()=>{if(validPlan())drawTree()};
+const LC=["#ff4d4d","#ffd54a","#5cff8a","#5cc8ff","#ff7ae0"];
+function drawTree(){
+  const s=slotList(),today=dayToday(),test=$("testmode").checked;
+  let h=`<defs><radialGradient id="g"><stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="sg"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient></defs>`;
+  // ground + trunk
+  h+=`<ellipse cx="200" cy="505" rx="230" ry="42" fill="#eef4fb"/><ellipse cx="200" cy="500" rx="190" ry="26" fill="#fff"/>`;
+  h+=`<rect x="184" y="410" width="32" height="55" fill="#6b4423"/>`;
+  // tiers
+  h+=tier(48,215,90,"#1f5a33")+tier(48,215,90,"#2b7a46").replace('fill="#2b7a46"','fill="#2b7a46" opacity=".35"');
+  h+=tier(105,300,125,"#1f5a33")+tier(160,415,165,"#1c5230");
+  h+=tier(105,300,125,"#2b7a46").replace('<path','<path opacity=".4"')+tier(160,415,165,"#2b7a46").replace('<path','<path opacity=".3"');
+  // garlands with bulbs
+  let bi=0;
+  [[212,86],[298,121],[408,160]].forEach(([y,w])=>{
+    h+=`<path d="M${200-w} ${y-28} Q200 ${y+22} ${200+w} ${y-28}" fill="none" stroke="#d9a521" stroke-width="2.4" stroke-dasharray="1 0"/>`;
+    for(let k=1;k<=9;k++){const t=k/10,x=(1-t)*(1-t)*(200-w)+2*t*(1-t)*200+t*t*(200+w),yy=(1-t)*(1-t)*(y-28)+2*t*(1-t)*(y+22)+t*t*(y-28),c=LC[bi%5];
+      h+=`<g class="bulb" style="animation-delay:${(bi%7)*.23}s"><circle cx="${x}" cy="${yy}" r="7" fill="${c}" opacity=".3"/><circle cx="${x}" cy="${yy}" r="3.2" fill="${c}"/></g>`;bi++}
+  });
+  // small decorative baubles
+  [[160,120],[240,128],[150,262],[250,268],[122,318],[278,322],[100,366],[300,372],[200,330],[170,395],[232,400]].forEach(([x,y],i)=>{h+=`<circle cx="${x}" cy="${y}" r="4.5" fill="${["#ffd54a","#f5f5f5","#ff9aa8","#9fd8ff"][i%4]}" opacity=".9"/><circle cx="${x-1.4}" cy="${y-1.4}" r="1.4" fill="#fff"/>`});
+  // star topper
+  h+=`<circle class="glow" cx="200" cy="38" r="38" fill="url(#sg)"/><g class="rays"><path d="M200 2V74M164 38H236M174 12L226 64M226 12L174 64" stroke="#ffe9a0" stroke-width="1.2" opacity=".6"/></g>`;
+  h+=`<polygon points="200,16 206,31 222,31 209,41 214,57 200,47 186,57 191,41 178,31 194,31" fill="#ffd54a" stroke="#fff3b0" stroke-width="1.5"/>`;
+  // candy canes
+  [[62,425],[338,425]].forEach(([x,y])=>{h+=`<path d="M${x} ${y+60}V${y+10}a10 10 0 0 1 20 0" fill="none" stroke="#fff" stroke-width="7"/><path d="M${x} ${y+60}V${y+10}a10 10 0 0 1 20 0" fill="none" stroke="#e03a3a" stroke-width="7" stroke-dasharray="5 7"/>`});
+  // presents
+  [[95,458,56,44,"#c0392b","#f2c14e"],[158,470,50,34,"#2a6fb0","#fff"],[218,466,54,38,"#f2c14e","#c0392b"],[282,455,60,50,"#7b3fa0","#e8e8e8"],[128,482,36,24,"#2f9e5a","#f6e27a"]].forEach(([x,y,w,hh,c,r],i)=>{
+    h+=`<g class="hop" style="animation-delay:${i*.6}s"><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="3" fill="${c}"/><rect x="${x+w/2-4}" y="${y}" width="8" height="${hh}" fill="${r}"/><rect x="${x}" y="${y+hh/2-3}" width="${w}" height="6" fill="${r}"/><path d="M${x+w/2} ${y} q-16 -14 -6 -17 q9 0 6 17 q-3 -17 6 -17 q10 3 -6 17" fill="${r}"/></g>`;
+  });
+  // advent ornaments
+  for(let day=1;day<=24;day++){
+    const sl=s[plan.order[day-1]],it=item(day),op=opened.includes(day),ok=test||today>=day;
+    const col=it.idx?"#2f7fcf":"#d64535";
+    h+=`<g class="sway" style="animation-delay:${(day%6)*.5}s"><g class="orn" data-day="${day}" opacity="${ok||op?1:.6}">`;
+    if(today===day&&!op)h+=`<circle class="ring" cx="${sl.x}" cy="${sl.y}" r="19" fill="none" stroke="#ffd54a" stroke-width="3"/>`;
+    h+=`<line x1="${sl.x}" y1="${sl.y-18}" x2="${sl.x}" y2="${sl.y-12}" stroke="#d9a521" stroke-width="1.5"/><rect x="${sl.x-3.5}" y="${sl.y-17}" width="7" height="5" rx="1" fill="#d9a521"/>`;
+    h+=`<circle cx="${sl.x}" cy="${sl.y}" r="13" fill="${op?"#d9a521":col}" stroke="#fff" stroke-width="1.4"/><circle cx="${sl.x}" cy="${sl.y}" r="13" fill="url(#g)"/>`;
+    h+=`<text x="${sl.x}" y="${sl.y+4.2}" text-anchor="middle">${op?"✓":day}</text></g></g>`;
+  }
+  $("svg").innerHTML=h;$("svg").classList.toggle("off",!lightsOn);
+  $("svg").querySelectorAll(".orn").forEach(g=>g.onclick=()=>openDoor(+g.dataset.day));
+}
+function openDoor(day){
+  const it=item(day),today=dayToday(),test=$("testmode").checked,box=$("box");box.innerHTML="";
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;box.appendChild(e);return e};
+  if(!test&&today<day){el("p","day","🔒");el("p","what",`Door ${day} opens on December ${day}.`)}
+  else{
+    if(!S.opened.includes(day)){S.opened.push(day);sync();drawTree()}
+    el("p","day","🎁 "+day);const w=el("p","",`From ${it.who}`);w.style.cssText="font-weight:bold;color:"+(it.idx?"var(--b)":"var(--a)");
+    el("p","what",it.text);if(it.pin)el("span","tag","📌 Pinned to December "+day);
+  }
+  const b=el("button","","OK");b.onclick=()=>$("modal").classList.remove("on");
+  $("modal").classList.add("on");
+}
+$("modal").onclick=e=>{if(e.target.id==="modal")$("modal").classList.remove("on")};
+
+// ambience
+for(let i=0;i<24;i++){const f=document.createElement("div");f.className="flake";f.textContent="❄";f.style.left=Math.random()*100+"vw";f.style.fontSize=(8+Math.random()*12)+"px";f.style.animationDuration=(8+Math.random()*10)+"s";f.style.animationDelay=(-Math.random()*15)+"s";document.body.prepend(f)}
+for(let i=0;i<30;i++){const s=document.createElement("i");s.style.left=Math.random()*100+"%";s.style.top=Math.random()*55+"%";s.style.animationDelay=(Math.random()*3)+"s";$("sky").prepend(s)}
+refresh();
+</script>
+</body>
+</html>
