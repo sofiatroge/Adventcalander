@@ -179,6 +179,7 @@ function dayToday(){const n=new Date();return n.getMonth()===11?n.getDate():(n.g
 let lightsOn=true;
 $("lights").onclick=()=>{lightsOn=!lightsOn;$("svg").classList.toggle("off",!lightsOn)};
 $("testmode").onchange=()=>{if(validPlan())drawTree()};
+const PAL=["#d64535","#2f7fcf","#8e44ad","#e67e22","#e84393","#16a89a","#7f8c9a","#6c5ce7","#c0392b","#00a3c4"];
 const LC=["#ff4d4d","#ffd54a","#5cff8a","#5cc8ff","#ff7ae0"];
 function drawTree(){
   const s=slotList(),today=dayToday(),test=$("testmode").checked;
@@ -211,7 +212,7 @@ function drawTree(){
   // advent ornaments
   for(let day=1;day<=24;day++){
     const sl=s[plan.order[day-1]],it=item(day),op=opened.includes(day),ok=test||today>=day;
-    const col=it.idx?"#2f7fcf":"#d64535";
+    const col=PAL[(day*3)%PAL.length];
     h+=`<g class="sway" style="animation-delay:${(day%6)*.5}s"><g class="orn" data-day="${day}" opacity="${ok||op?1:.6}">`;
     if(today===day&&!op)h+=`<circle class="ring" cx="${sl.x}" cy="${sl.y}" r="19" fill="none" stroke="#ffd54a" stroke-width="3"/>`;
     h+=`<line x1="${sl.x}" y1="${sl.y-18}" x2="${sl.x}" y2="${sl.y-12}" stroke="#d9a521" stroke-width="1.5"/><rect x="${sl.x-3.5}" y="${sl.y-17}" width="7" height="5" rx="1" fill="#d9a521"/>`;
